@@ -48,4 +48,9 @@ class MainActivity : Activity() {
       val fL=Array(15){Biquad()}; val fR=Array(15){Biquad()}
       rec.startRecording(); tr.play()
       val buf=ShortArray(2048)
-      while(on){ val n=rec.read(buf,0,buf.size); if(n>0){ val lim=Math.pow(10.0,(limDb/20.0).toDouble()).toFloat(); for(i
+      while(on){ val n=rec.read(buf,0,buf.size); if(n>0){ val lim=Math.pow(10.0,(limDb/20.0).toDouble()).toFloat(); for(i in 0..n-1 step 2){ var sL=buf[i]/32768f; var sR=buf[i+1]/32768f; for(k in 0..14){ fL[k].setPeaking(freqs[k],eqL[k]); fR[k].setPeaking(freqs[k],eqR[k]); sL=fL[k].process(sL); sR=fR[k].process(sR) }; sL*=volL; sR*=volR; if(sL>lim)sL=lim; if(sL<-lim)sL=-lim; if(sR>lim)sR=lim; if(sR<-lim)sR=-lim; buf[i]=(sL*32767).toInt().toShort(); buf[i+1]=(sR*32767).toInt().toShort() }; tr.write(buf,0,n) } }
+      rec.stop(); rec.release(); tr.stop(); tr.release()
+    }; th?.start(); runOnUiThread{ Toast.makeText(this,"WES NYAMBUNG! Stel lagu neng YouTube",Toast.LENGTH_LONG).show() }
+  }
+  class Biquad{ var a0=1f; var a1=0f; var a2=0f; var b1=0f; var b2=0f; var x1=0f; var x2=0f; var y1=0f; var y2=0f; fun setPeaking(f:Float,g:Float){ if(g==0f){a0=1f;a1=0f;a2=0f;b1=0f;b2=0f;return}; val A=Math.pow(10.0,(g/40.0).toDouble()).toFloat(); val w=(2*Math.PI*f/44100).toDouble(); val cs=Math.cos(w).toFloat(); val sn=Math.sin(w).toFloat(); val al=sn/2f; val b0=1+al*A; val b1v=-2*cs; val b2v=1-al*A; val a0v=1+al/A; val a1v=-2*cs; val a2v=1-al/A; a0=b0/a0v; a1=b1v/a0v; a2=b2v/a0v; b1=a1v/a0v; b2=a2v/a0v }; fun process(x:Float):Float{ val y=a0*x+a1*x1+a2*x2-b1*y1-b2*y2; x2=x1; x1=x; y2=y1; y1=y; return y } }
+}
