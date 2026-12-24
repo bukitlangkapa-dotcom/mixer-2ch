@@ -1,67 +1,111 @@
 package com.phaslab.mixer2ch
+
 import android.app.Activity
 import android.content.Intent
-import android.media.*
-import android.media.projection.MediaProjectionManager
+import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
+import android.view.Gravity
+import android.view.View
 import android.widget.*
+import androidx.core.content.ContextCompat
 
 class MainActivity : Activity() {
-  @Volatile var on = false
-  @Volatile var volL = 1f
-  @Volatile var volR = 1f
-  @Volatile var limDb = -3f
-  @Volatile var eqL = FloatArray(15){0f}
-  @Volatile var eqR = FloatArray(15){0f}
-  val freqs = floatArrayOf(25f,40f,63f,100f,160f,250f,400f,630f,1000f,1600f,2500f,4000f,6300f,10000f,16000f)
-  var th: Thread? = null
-  var tvStatus: TextView? = null
-  fun stat(s:String){ runOnUiThread{ tvStatus?.text="STATUS: "+s } }
-  override fun onCreate(b: Bundle?) {
-    super.onCreate(b)
-    val lay = LinearLayout(this).apply{ orientation=LinearLayout.VERTICAL }
-    val scr = ScrollView(this); scr.addView(lay)
-    fun txt(s:String): TextView { val t=TextView(this); t.text=s; t.textSize=18f; t.setPadding(16,16,16,4); return t }
-    fun sl(max:Int, init:Int, fn:(Int)->Unit): SeekBar { val s=SeekBar(this); s.max=max; s.progress=init; s.setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener{ override fun onProgressChanged(a:SeekBar?,v:Int,f:Boolean){fn(v)} override fun onStartTrackingTouch(a:SeekBar?){} override fun onStopTrackingTouch(a:SeekBar?){} }); return s }
-    val btn = Button(this).apply{ text="▶ MULAI TANGKEP AUDIO HP" }
-    btn.setOnClickListener{ try{ startForegroundService(Intent(this, CaptureService::class.java)) }catch(e:Exception){}; val m=getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager; startActivityForResult(m.createScreenCaptureIntent(),1001) }
-    tvStatus = txt("STATUS: DURUNG MULAI")
-    lay.addView(txt("MIXER 2CH PRO - EQ 2CH"))
-    lay.addView(btn)
-    lay.addView(tvStatus)
-    lay.addView(txt("VOL CH L")); lay.addView(sl(100,100){volL=it/100f})
-    lay.addView(txt("VOL CH R")); lay.addView(sl(100,100){volR=it/100f})
-    lay.addView(txt("LIMITER")); lay.addView(sl(20,17){limDb=it-20f})
-    lay.addView(txt("=== EQ CH L (15 BAND) ==="))
-    for(i in 0..14){ lay.addView(txt("L - "+freqs[i].toInt()+" Hz")); lay.addView(sl(24,12){v->eqL[i]=v-12f}) }
-    lay.addView(txt("=== EQ CH R (15 BAND) ==="))
-    for(i in 0..14){ lay.addView(txt("R - "+freqs[i].toInt()+" Hz")); lay.addView(sl(24,12){v->eqR[i]=v-12f}) }
-    lay.addView(txt("Geser EQ: tengah = 0dB, kanan = +12dB, kiri = -12dB"))
-    setContentView(scr)
-  }
-  override fun onActivityResult(c:Int, r:Int, d:Intent?){ super.onActivityResult(c,r,d); if(c==1001 && r==RESULT_OK && d!=null) startCap(d) else stat("IZIN DITOLAK") }
-  fun startCap(d:Intent){
-    if(on) return; on=true
-    th=Thread{
-      try{
-        val p=(getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager).getMediaProjection(RESULT_OK,d)
-        val cfg=AudioPlaybackCaptureConfiguration.Builder(p).addMatchingUsage(AudioAttributes.USAGE_MEDIA).addMatchingUsage(AudioAttributes.USAGE_GAME).addMatchingUsage(AudioAttributes.USAGE_UNKNOWN).addMatchingUsage(AudioAttributes.USAGE_ALARM).build()
-        val fmt=AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(44100).setChannelMask(AudioFormat.CHANNEL_IN_STEREO).build()
-        val minBuf=AudioRecord.getMinBufferSize(44100, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT)
-        val rec=AudioRecord.Builder().setAudioFormat(fmt).setBufferSizeInBytes(if(minBuf>0) minBuf*2 else 16384).setAudioPlaybackCaptureConfig(cfg).build()
-        if(rec.state!=AudioRecord.STATE_INITIALIZED){ stat("ERROR AudioRecord gagal - HP ora support capture"); on=false; return@Thread }
-        val tf=AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(44100).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build()
-        val tr=AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()).setAudioFormat(tf).setBufferSizeInBytes(16384).setTransferMode(AudioTrack.MODE_STREAM).build()
-        if(tr.state!=AudioTrack.STATE_INITIALIZED){ stat("ERROR AudioTrack gagal"); rec.release(); on=false; return@Thread }
-        val fL=Array(15){Biquad()}; val fR=Array(15){Biquad()}
-        rec.startRecording(); tr.play()
-        stat("WES NYAMBUNG, LAGU O DI-PLAY")
-        val buf=ShortArray(2048)
-        var noSound=0
-        while(on){ val n=rec.read(buf,0,buf.size); if(n>0){ var sum=0L; for(i in 0..n-1 step 2){ sum+=Math.abs(buf[i].toInt()) }; if(sum<100) noSound++ else noSound=0; if(noSound==100) stat("ORA ONO SUARA KECEKEL - APLIKASI LAGU NGE-BLOCK / DURUNG PLAY"); if(noSound>100) noSound=101; val lim=Math.pow(10.0,(limDb/20.0).toDouble()).toFloat(); for(i in 0..n-1 step 2){ var sL=buf[i]/32768f; var sR=buf[i+1]/32768f; for(k in 0..14){ fL[k].setPeaking(freqs[k],eqL[k]); fR[k].setPeaking(freqs[k],eqR[k]); sL=fL[k].process(sL); sR=fR[k].process(sR) }; sL*=volL; sR*=volR; if(sL>lim)sL=lim; if(sL<-lim)sL=-lim; if(sR>lim)sR=lim; if(sR<-lim)sR=-lim; buf[i]=(sL*32767).toInt().toShort(); buf[i+1]=(sR*32767).toInt().toShort() }; tr.write(buf,0,n) } }
-        try{ rec.stop() }catch(e:Exception){}; rec.release(); try{ tr.stop() }catch(e:Exception){}; tr.release()
-      }catch(e:Exception){ on=false; stat("ERROR: "+(e.message?:"unknown")+" - "+e.javaClass.simpleName) }
-    }; th?.start()
-  }
-  class Biquad{ var a0=1f; var a1=0f; var a2=0f; var b1=0f; var b2=0f; var x1=0f; var x2=0f; var y1=0f; var y2=0f; fun setPeaking(f:Float,g:Float){ if(g==0f){a0=1f;a1=0f;a2=0f;b1=0f;b2=0f;return}; val A=Math.pow(10.0,(g/40.0).toDouble()).toFloat(); val w=(2*Math.PI*f/44100).toDouble(); val cs=Math.cos(w).toFloat(); val sn=Math.sin(w).toFloat(); val al=sn/2f; val b0=1+al*A; val b1v=-2*cs; val b2v=1-al*A; val a0v=1+al/A; val a1v=-2*cs; val a2v=1-al/A; a0=b0/a0v; a1=b1v/a0v; a2=b2v/a0v; b1=a1v/a0v; b2=a2v/a0v }; fun process(x:Float):Float{ val y=a0*x+a1*x1+a2*x2-b1*y1-b2*y2; x2=x1; x1=x; y2=y1; y1=y; return y } }
+    companion object {
+        @Volatile var on = false
+        @Volatile var volL = 1f
+        @Volatile var volR = 1f
+        @Volatile var limDb = -3f
+        @Volatile var eqL = FloatArray(15){0f}
+        @Volatile var eqR = FloatArray(15){0f}
+    }
+    private var linked = true
+    private val freqsLabel = listOf("20","31","40","63","80","125","250","630","1K","1.6K","2.5K","4K","6.3K","10K","16K")
+    private val knobNames = listOf("HPF","LPF","LF Gain","LF Freq","LMF Gain","LMF Q","LMF Freq","HMF Gain","HMF Q","HMF Freq","HF Gain","HF Freq")
+    private val knobVals = listOf("20 Hz","20 kHz","0.0 dB","80 Hz","0.0 dB","0.0 dB","8.0 kHz","8.0 kHz","0.0 dB","2.5 kHz","0.0 dB","8.0 kHz")
+    private val eqBarsL = mutableListOf<SeekBar>()
+    private val eqBarsR = mutableListOf<SeekBar>()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN
+        val root = ScrollView(this).apply{ setBackgroundColor(Color.parseColor("#0F0F10")) }
+        val main = LinearLayout(this).apply{ orientation=LinearLayout.VERTICAL; setPadding(16,12,16,12) }
+        val header = LinearLayout(this).apply{ orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
+        header.addView(TextView(this).apply{ text="Mixer 2CH\n2-CHANNEL STEREO EQUALIZER"; setTextColor(Color.WHITE); textSize=16f; setTypeface(null,Typeface.BOLD) })
+        header.addView(TextView(this).apply{ text="  Preset: Flat / User  ▼  "; setTextColor(Color.WHITE); setBackgroundColor(Color.parseColor("#222222")); setPadding(16,8,16,8) })
+        header.addView(TextView(this).apply{ text="48 kHz / 24-bit\n● ACTIVE"; setTextColor(Color.parseColor("#FF8C00")); gravity=Gravity.END })
+        main.addView(header)
+        val row = LinearLayout(this).apply{ orientation=LinearLayout.HORIZONTAL; gravity=Gravity.TOP }
+        row.addView(makeChannel("CH L","LEFT",eqBarsL,true))
+        row.addView(makeMaster())
+        row.addView(makeChannel("CH R","RIGHT",eqBarsR,false))
+        main.addView(row)
+        root.addView(main)
+        setContentView(root)
+        on = true
+        try{ ContextCompat.startForegroundService(this, Intent(this, CaptureService::class.java)) }catch(e:Exception){}
+    }
+
+    private fun makeChannel(ch:String, sub:String, list:MutableList<SeekBar>, isLeft:Boolean): LinearLayout {
+        val col = LinearLayout(this).apply{ orientation=LinearLayout.VERTICAL; setPadding(10,10,10,10); setBackgroundColor(Color.parseColor("#17171A")) }
+        col.addView(TextView(this).apply{ text="$ch\n● $sub"; setTextColor(Color.WHITE); textSize=18f; setTypeface(null,Typeface.BOLD) })
+        val eqRow = LinearLayout(this).apply{ orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER }
+        for(i in freqsLabel.indices){
+            val v = LinearLayout(this).apply{ orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER; setPadding(2,0,2,0) }
+            val sb = SeekBar(this).apply{ max=24; progress=12; rotation=270f; layoutParams=LinearLayout.LayoutParams(110,110) }
+            sb.setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener{
+                override fun onProgressChanged(s:SeekBar?,p:Int,f:Boolean){
+                    val v2 = (p-12).toFloat()
+                    if(isLeft) eqL[i]=v2 else eqR[i]=v2
+                    if(linked){ if(isLeft){ eqR[i]=v2; eqBarsR[i].progress=p } else { eqL[i]=v2; eqBarsL[i].progress=p } }
+                }
+                override fun onStartTrackingTouch(s:SeekBar?){}
+                override fun onStopTrackingTouch(s:SeekBar?){}
+            })
+            list.add(sb)
+            val wrap = FrameLayout(this).apply{ layoutParams=LinearLayout.LayoutParams(38,130); addView(sb) }
+            v.addView(wrap)
+            v.addView(TextView(this).apply{ text=freqsLabel[i]; setTextColor(Color.parseColor("#AAAAAA")); textSize=8f; gravity=Gravity.CENTER })
+            eqRow.addView(v)
+        }
+        col.addView(eqRow)
+        for(r in 0..1){
+            val kr = LinearLayout(this).apply{ orientation=LinearLayout.HORIZONTAL }
+            for(c in 0..5){
+                val idx = r*6+c
+                val kv = LinearLayout(this).apply{ orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER; setPadding(4,6,4,6) }
+                kv.addView(SeekBar(this).apply{ max=100; progress=50; layoutParams=LinearLayout.LayoutParams(58,58) })
+                kv.addView(TextView(this).apply{ text=knobNames[idx]; setTextColor(Color.WHITE); textSize=8f; gravity=Gravity.CENTER })
+                kv.addView(TextView(this).apply{ text=knobVals[idx]; setTextColor(Color.parseColor("#FF8C00")); textSize=7f; gravity=Gravity.CENTER })
+                kr.addView(kv)
+            }
+            col.addView(kr)
+        }
+        val mv = LinearLayout(this).apply{ orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
+        mv.addView(TextView(this).apply{ text="Master Volume  OUT ${if(isLeft)"L" else "R"}  "; setTextColor(Color.WHITE); textSize=11f })
+        val vol = SeekBar(this).apply{ max=100; progress=70; layoutParams=LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.WRAP_CONTENT,1f) }
+        vol.setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener{
+            override fun onProgressChanged(s:SeekBar?,p:Int,f:Boolean){ if(isLeft) volL=p/100f else volR=p/100f }
+            override fun onStartTrackingTouch(s:SeekBar?){}
+            override fun onStopTrackingTouch(s:SeekBar?){}
+        })
+        mv.addView(vol)
+        mv.addView(TextView(this).apply{ text="  -3.0 dB"; setTextColor(Color.parseColor("#FF8C00")); setTypeface(null,Typeface.BOLD) })
+        col.addView(mv)
+        return col
+    }
+
+    private fun makeMaster(): LinearLayout {
+        val m = LinearLayout(this).apply{ orientation=LinearLayout.VERTICAL; setPadding(10,10,10,10); setBackgroundColor(Color.parseColor("#1E1E22")); gravity=Gravity.CENTER_HORIZONTAL }
+        val link = Button(this).apply{ text="L/R LINK"; setBackgroundColor(Color.parseColor("#FF8C00")); setTextColor(Color.BLACK) }
+        link.setOnClickListener{ linked=!linked; link.text=if(linked)"L/R LINK" else "INDEP" }
+        m.addView(TextView(this).apply{ text="INDEP  L/R LINK"; setTextColor(Color.WHITE); textSize=9f; gravity=Gravity.CENTER })
+        m.addView(link)
+        m.addView(TextView(this).apply{ text="\n● CLIP\n● PEAK\n● SIG"; setTextColor(Color.parseColor("#FF4444")); textSize=11f; setTypeface(null,Typeface.BOLD) })
+        m.addView(TextView(this).apply{ text="L  VU  R\n-6.2 dB\n-6.0 dB"; setTextColor(Color.parseColor("#00FF88")); gravity=Gravity.CENTER; textSize=10f })
+        m.addView(TextView(this).apply{ text="\n🎧 MONITOR\nPHASE LAB"; setTextColor(Color.WHITE); gravity=Gravity.CENTER; textSize=10f })
+        m.addView(Button(this).apply{ text="MUTE"; setBackgroundColor(Color.parseColor("#332200")); setTextColor(Color.parseColor("#FF8C00")) })
+        return m
+    }
 }
