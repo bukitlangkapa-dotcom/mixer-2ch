@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="16dp">
+    <TextView android:id="@+id/status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="EQ OFF" />
+    <Button android:id="@+id/eqBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="EQ ON" />
+    <Button android:id="@+id/tangkapBtn" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="TANGKAP" />
+    <TextView android:id="@+id/lSub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="SUB 60Hz : 0 dB" />
+    <SeekBar android:id="@+id/sSub" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="30" android:progress="15" />
+    <TextView android:id="@+id/lLow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="LOW 250Hz : 0 dB" />
+    <SeekBar android:id="@+id/sLow" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="30" android:progress="15" />
+    <TextView android:id="@+id/lMid" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="MID 1kHz : 0 dB" />
+    <SeekBar android:id="@+id/sMid" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="30" android:progress="15" />
+    <TextView android:id="@+id/lHigh" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="HIGH 6kHz : 0 dB" />
+    <SeekBar android:id="@+id/sHigh" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="30" android:progress="15" />
+</LinearLayout>
