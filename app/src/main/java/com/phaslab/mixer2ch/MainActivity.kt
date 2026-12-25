@@ -66,7 +66,7 @@ class MainActivity : Activity() {
                     val band = (i * bands / 15).toShort()
                     eq?.setBandLevel(band, (db*100).toShort())
                     if(linked){
-                        if(isLeft){ if(eqR.size > i) eqR[i].setNilai(p) } else { if(eqL.size > i) eqL[i].setNilai(p) }
+                        if(isLeft){ if(eqR.size > i) eqR[i].aturNilai(p) } else { if(eqL.size > i) eqL[i].aturNilai(p) }
                     }
                     vuText?.text = "L VU R - $db dB"
                 }catch(e: Exception){}
@@ -141,8 +141,8 @@ class MainActivity : Activity() {
         val resetBtn = Button(this).apply{ text = "RESET FLAT"; setBackgroundColor(Color.parseColor("#222222")); setTextColor(Color.WHITE) }
         resetBtn.setOnClickListener{
             try{ val n = eq?.numberOfBands ?: 0; for(b in 0 until n) eq?.setBandLevel(b.toShort(), 0) }catch(e: Exception){}
-            for(s in eqL) s.setNilai(12)
-            for(s in eqR) s.setNilai(12)
+            for(s in eqL) s.aturNilai(12)
+            for(s in eqR) s.aturNilai(12)
         }
         m.addView(resetBtn)
         return m
@@ -154,7 +154,7 @@ class FaderTegak(ctx: Context) : View(ctx) {
     var onGeser: ((Int) -> Unit)? = null
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     init{ layoutParams = LinearLayout.LayoutParams(40, 180) }
-    fun setNilai(v: Int){ nilai = v; invalidate() }
+    fun aturNilai(v: Int){ nilai = v; invalidate() }
     override fun onDraw(c: Canvas) {
         super.onDraw(c)
         val cx = width/2f
