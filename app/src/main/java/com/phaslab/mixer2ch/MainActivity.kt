@@ -26,7 +26,8 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         try{ eq = Equalizer(0, 0); eq?.enabled = true }catch(e: Exception){}
-        val scroll = ScrollView(this).apply{ setBackgroundColor(Color.parseColor("#0F0F10")) }
+        val scrollV = ScrollView(this).apply{ setBackgroundColor(Color.parseColor("#0F0F10")) }
+        val scrollH = HorizontalScrollView(this)
         val main = LinearLayout(this).apply{ orientation = LinearLayout.VERTICAL; setPadding(12,12,12,12) }
         val head = LinearLayout(this).apply{ orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(TextView(this).apply{ text = "Mixer 2CH\n2-CHANNEL STEREO EQUALIZER"; setTextColor(Color.WHITE); textSize = 16f; setTypeface(null, Typeface.BOLD) })
@@ -34,12 +35,13 @@ class MainActivity : Activity() {
         head.addView(TextView(this).apply{ text = "48 kHz / 24-bit\nACTIVE"; setTextColor(Color.parseColor("#FF8C00")); gravity = Gravity.END })
         main.addView(head)
         val row = LinearLayout(this).apply{ orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP }
-        row.addView(makeChannel("CH L","LEFT", eqL, true))
-        row.addView(makeMaster())
-        row.addView(makeChannel("CH R","RIGHT", eqR, false))
+        val chL = makeChannel("CH L","LEFT", eqL, true); chL.layoutParams = LinearLayout.LayoutParams(640, LinearLayout.LayoutParams.WRAP_CONTENT)
+        val mast = makeMaster(); mast.layoutParams = LinearLayout.LayoutParams(280, LinearLayout.LayoutParams.WRAP_CONTENT)
+        val chR = makeChannel("CH R","RIGHT", eqR, false); chR.layoutParams = LinearLayout.LayoutParams(640, LinearLayout.LayoutParams.WRAP_CONTENT)
+        row.addView(chL); row.addView(mast); row.addView(chR)
         main.addView(row)
-        scroll.addView(main)
-        setContentView(scroll)
+        scrollH.addView(main); scrollV.addView(scrollH)
+        setContentView(scrollV)
     }
 
     private fun makeChannel(ch: String, sub: String, list: MutableList<SeekBar>, isLeft: Boolean): LinearLayout {
@@ -48,8 +50,14 @@ class MainActivity : Activity() {
         val eqRow = LinearLayout(this).apply{ orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         for(i in freqs.indices){
             val v = LinearLayout(this).apply{ orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(1,0,1,0) }
-            val sb = SeekBar(this).apply{ max = 24; progress = 12; rotation = 270f; layoutParams = LinearLayout.LayoutParams(110,110) }
-            val lab = TextView(this).apply{ text = "0 dB"; setTextColor(Color.parseColor("#FF8C00")); textSize = 7f; gravity = Gravity.CENTER }
+            v.addView(TextView(this).apply{ text = freqs[i]; setTextColor(Color.parseColor("#AAAAAA")); textSize = 8f; gravity = Gravity.CENTER })
+            val lab = TextView(this).apply{ text = "0 dB"; setTextColor(Color.parseColor("#FF8C00")); textSize = 8f; gravity = Gravity.CENTER }
+            v.addView(lab)
+            val wrap = FrameLayout(this).apply{ layoutParams = LinearLayout.LayoutParams(38, 150) }
+            val sb = SeekBar(this).apply{
+                max = 24; progress = 12; rotation = 270f
+                layoutParams = FrameLayout.LayoutParams(150, 38, Gravity.CENTER)
+            }
             sb.setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener{
                 override fun onProgressChanged(s: SeekBar?, p: Int, f: Boolean){
                     val db = p - 12
@@ -68,10 +76,9 @@ class MainActivity : Activity() {
                 override fun onStopTrackingTouch(s: SeekBar?){}
             })
             list.add(sb)
-            val wrap = FrameLayout(this).apply{ layoutParams = LinearLayout.LayoutParams(38,130); addView(sb) }
+            wrap.addView(sb)
             v.addView(wrap)
-            v.addView(TextView(this).apply{ text = freqs[i]; setTextColor(Color.parseColor("#AAAAAA")); textSize = 7f; gravity = Gravity.CENTER })
-            v.addView(lab)
+            v.addView(TextView(this).apply{ text = "+12"; setTextColor(Color.parseColor("#555555")); textSize = 7f; gravity = Gravity.CENTER })
             eqRow.addView(v)
         }
         col.addView(eqRow)
@@ -100,7 +107,7 @@ class MainActivity : Activity() {
             col.addView(kr)
         }
         col.addView(TextView(this).apply{ text = "Master Volume OUT " + if(isLeft) "L" else "R"; setTextColor(Color.WHITE); textSize = 11f })
-        val vol = SeekBar(this).apply{ max = 100; progress = 70; layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT) }
+        val vol = SeekBar(this).apply{ max = 100; progress = 70 }
         vol.setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener{
             override fun onProgressChanged(s: SeekBar?, p: Int, f: Boolean){
                 try{
