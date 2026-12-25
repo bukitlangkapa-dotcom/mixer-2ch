@@ -3,21 +3,20 @@ package com.phaslab.mixer2ch
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
-import android.graphics.Color
-import android.view.Gravity
 
 class MainActivity : Activity() {
     private var statusText: TextView? = null
     private val bandMap = listOf(0, 1, 2, 4)
     private val namaEfek = listOf("SUB", "LOW", "MID", "HIGH")
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         try {
@@ -48,10 +47,13 @@ class MainActivity : Activity() {
         tangkapBtn.text = "MULAI TANGKAP SUARA"
         tangkapBtn.setBackgroundColor(Color.parseColor("#FF8C00"))
         tangkapBtn.setOnClickListener {
+            statusText!!.text = "NJALUK IZIN TANGKAP..."
             try {
                 val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
-                startActivityForResult(mpm.createScreenCaptureIntent(), 1001)
-            } catch (e: Exception) { statusText!!.text = "Gagal: " + e.message }
+                val niat = mpm.createScreenCaptureIntent()
+                startActivityForResult(niat, 1001)
+                statusText!!.text = "POPUP WES METU - Pencet Mulai Sekarang"
+            } catch (e: Exception) { statusText!!.text = "GAGAL TOMBOL: " + e.message }
         }
         main.addView(tangkapBtn)
         for (i in namaEfek.indices) {
@@ -84,13 +86,12 @@ class MainActivity : Activity() {
         eqBtn.setOnClickListener {
             val on = !CaptureService.eqOn
             CaptureService.setAktif(on)
-            if (on) { eqBtn.text = "EQ ON"; statusText!!.text = "EQ AKTIF" } else { eqBtn.text = "EQ OFF"; statusText!!.text = "EQ OFF" }
+            if (on) { eqBtn.text = "EQ ON"; statusText!!.text = "EQ AKTIF - Tangkap wes jalan" } else { eqBtn.text = "EQ OFF"; statusText!!.text = "EQ OFF" }
         }
         main.addView(eqBtn)
         scroll.addView(main)
         setContentView(scroll)
     }
-
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 1001 && resultCode == Activity.RESULT_OK && data != null) {
