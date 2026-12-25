@@ -52,9 +52,19 @@ class CaptureService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val proj = mediaProjection
-        if(proj == null){ stopSelf(); return START_NOT_STICKY }
-        mulaiTangkap(proj)
+        try{
+            if(mediaProjection == null && intent != null){
+                val code = intent.getIntExtra("code", -1)
+                val data: Intent? = if(Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra("data", Intent::class.java) else @Suppress("DEPRECATION") intent.getParcelableExtra("data")
+                if(code != -1 && data != null){
+                    val mpm = getSystemService(MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
+                    mediaProjection = mpm.getMediaProjection(code, data)
+                }
+            }
+            val proj = mediaProjection
+            if(proj == null){ stopSelf(); return START_NOT_STICKY }
+            mulaiTangkap(proj)
+        }catch(e: Exception){}
         return START_STICKY
     }
 
