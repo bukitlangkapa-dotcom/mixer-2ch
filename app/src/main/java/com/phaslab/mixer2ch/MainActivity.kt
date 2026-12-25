@@ -1,14 +1,16 @@
 package com.phaslab.mixer2ch
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
-import android.graphics.Color
-import android.graphics.Typeface
+import android.graphics.*
 import android.os.Bundle
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.widget.*
 import androidx.core.content.ContextCompat
+import kotlin.math.*
 
 class MainActivity : Activity() {
     companion object {
@@ -75,7 +77,7 @@ class MainActivity : Activity() {
             for(c in 0..5){
                 val idx = r*6+c
                 val kv = LinearLayout(this).apply{ orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER; setPadding(4,6,4,6) }
-                kv.addView(SeekBar(this).apply{ max=100; progress=50; layoutParams=LinearLayout.LayoutParams(58,58) })
+                kv.addView(DialView(this))
                 kv.addView(TextView(this).apply{ text=knobNames[idx]; setTextColor(Color.WHITE); textSize=8f; gravity=Gravity.CENTER })
                 kv.addView(TextView(this).apply{ text=knobVals[idx]; setTextColor(Color.parseColor("#FF8C00")); textSize=7f; gravity=Gravity.CENTER })
                 kr.addView(kv)
@@ -107,5 +109,39 @@ class MainActivity : Activity() {
         m.addView(TextView(this).apply{ text="\n🎧 MONITOR\nPHASE LAB"; setTextColor(Color.WHITE); gravity=Gravity.CENTER; textSize=10f })
         m.addView(Button(this).apply{ text="MUTE"; setBackgroundColor(Color.parseColor("#332200")); setTextColor(Color.parseColor("#FF8C00")) })
         return m
+    }
+}
+
+class DialView(ctx: Context) : View(ctx) {
+    var value = 0.5f
+    private var lastAngle = 0f
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val paintLine = Paint(Paint.ANTI_ALIAS_FLAG).apply{ color=Color.parseColor("#FF8C00"); strokeWidth=6f; strokeCap=Paint.Cap.ROUND }
+    init{ layoutParams = LinearLayout.LayoutParams(110,110) }
+    override fun onDraw(c: Canvas) {
+        super.onDraw(c)
+        val cx = width/2f; val cy = height/2f; val r = width/2f - 8f
+        paint.color = Color.parseColor("#2A2A2E"); paint.style = Paint.Style.FILL
+        c.drawCircle(cx,cy,r,paint)
+        paint.color = Color.parseColor("#555555"); paint.style = Paint.Style.STROKE; paint.strokeWidth=3f
+        c.drawCircle(cx,cy,r,paint)
+        val angle = (-135f + value*270f) * Math.PI.toFloat()/180f
+        val x2 = cx + sin(angle)*r*0.8f; val y2 = cy - cos(angle)*r*0.8f
+        c.drawLine(cx,cy,x2,y2,paintLine)
+        paint.color = Color.WHITE; paint.style = Paint.Style.FILL
+        c.drawCircle(cx,cy,6f,paint)
+    }
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when(e.action){
+            MotionEvent.ACTION_DOWN -> { lastAngle=atan2(e.x-width/2f, -(e.y-height/2f)); return true }
+            MotionEvent.ACTION_MOVE -> {
+                val ang = atan2(e.x-width/2f, -(e.y-height/2f))
+                var d = ang-lastAngle
+                if(d>Math.PI) d-=2*Math.PI.toFloat(); if(d<-Math.PI) d+=2*Math.PI.toFloat()
+                value = (value + d/(270f*Math.PI.toFloat()/180f)).coerceIn(0f,1f)
+                lastAngle=ang; invalidate(); return true
+            }
+        }
+        return super.onTouchEvent(e)
     }
 }
