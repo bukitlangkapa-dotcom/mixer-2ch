@@ -29,16 +29,14 @@ class MainActivity : AppCompatActivity() {
                     val db = progress - 15
                     labels[i].text = "${names[i]} ${freqs[i]} : $db dB"
                     EqService.levels[i] = db
-                    EqService.apply()
                 }
                 override fun onStartTrackingTouch(seekBar: SeekBar?) {}
                 override fun onStopTrackingTouch(seekBar: SeekBar?) {}
             })
         }
         eqBtn.setOnClickListener {
-            EqService.enabled = !EqService.enabled
-            EqService.apply()
-            status.text = if (EqService.enabled) "EQ ON" else "EQ OFF"
+            EqService.eqOn = !EqService.eqOn
+            status.text = if (EqService.eqOn) "EQ ON" else "EQ OFF"
         }
         tangkapBtn.setOnClickListener {
             startService(Intent(this, CaptureService::class.java))
