@@ -53,7 +53,7 @@ class CaptureService : Service() {
             val ch = NotificationChannel(chId, "Capture", NotificationManager.IMPORTANCE_LOW)
             getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
         }
-        val notif = NotificationCompat.Builder(this, chId).setContentTitle("Mixer 2CH - Nangkap Suara").setContentText("Suara ditangkap, diolah, diter ke").setSmallIcon(android.R.drawable.ic_media_play).build()
+        val notif = NotificationCompat.Builder(this, chId).setContentTitle("Mixer 2CH").setContentText("Nangkap Suara").setSmallIcon(android.R.drawable.ic_media_play).build()
         startForeground(2, notif)
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -115,3 +115,17 @@ class CaptureService : Service() {
                             buf[i] = (vL and 0xFF).toByte(); buf[i+1] = ((vL shr 8) and 0xFF).toByte()
                             buf[i+2] = (vR and 0xFF).toByte(); buf[i+3] = ((vR shr 8) and 0xFF).toByte()
                             i += 4
+                        }
+                        track?.write(buf, 0, r)
+                    }
+                }
+            } catch (e: Exception) {}
+        }
+    }
+    override fun onDestroy() {
+        jalan = false
+        try { record?.stop(); record?.release(); track?.stop(); track?.release() } catch (e: Exception) {}
+        super.onDestroy()
+    }
+    override fun onBind(i: Intent?): IBinder? { return null }
+}
