@@ -24,7 +24,11 @@ class EqService : Service() {
                     val am = getSystemService(AUDIO_SERVICE) as AudioManager
                     val aktif = mutableSetOf<Int>()
                     for (c in am.activePlaybackConfigurations) {
-                        val sid = c.audioSessionId
+                        var sid = 0
+                        try {
+                            val m = c.javaClass.getMethod("getAudioSessionId")
+                            sid = (m.invoke(c) as? Int) ?: 0
+                        } catch (e: Exception) {}
                         if (sid == 0) continue
                         aktif.add(sid)
                         if (!eqs.containsKey(sid)) {
