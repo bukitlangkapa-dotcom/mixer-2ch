@@ -2,10 +2,13 @@ package com.phaslab.mixer2ch
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.*
 import android.media.AudioManager
+import android.media.audiofx.AudioEffect
 import android.media.audiofx.Equalizer
+import android.os.Build
 import android.os.Bundle
 import android.view.*
 import android.widget.*
@@ -23,19 +26,30 @@ class MainActivity : Activity() {
     private val eqR = mutableListOf<FaderTegak>()
     private var vuText: TextView? = null
     private var isPotrait = true
+    private var statusText: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         isPotrait = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
         audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        try{ eq = Equalizer(0, 0); eq?.enabled = true }catch(e: Exception){}
+        try{
+            val it = Intent(this, EqService::class.java)
+            if(Build.VERSION.SDK_INT >= 26) startForegroundService(it) else startService(it)
+        }catch(e: Exception){}
+        val session = intent?.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, 0) ?: 0
+        try{
+            if(session != 0){ eq = Equalizer(0, session); eq?.enabled = true }
+            else { eq = EqService.eq; if(eq == null){ eq = Equalizer(0, 0); eq?.enabled = true } }
+        }catch(e: Exception){}
         val scrollV = ScrollView(this).apply{ layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT); setBackgroundColor(Color.parseColor("#0F0F10")) }
         val main = LinearLayout(this).apply{ orientation = LinearLayout.VERTICAL; setPadding(6,6,6,6); layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT) }
         val head = LinearLayout(this).apply{ orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT) }
-        head.addView(TextView(this).apply{ text = "Mixer 2CH - 2-CHANNEL STEREO EQUALIZER"; setTextColor(Color.WHITE); textSize = 13f; setTypeface(null, Typeface.BOLD) })
+        head.addView(TextView(this).apply{ text = "Mixer 2CH - EQ GLOBAL OTOMATIS"; setTextColor(Color.WHITE); textSize = 13f; setTypeface(null, Typeface.BOLD) })
         head.addView(TextView(this).apply{ text = "  Flat / User  "; setTextColor(Color.WHITE); setBackgroundColor(Color.parseColor("#222222")); setPadding(8,6,8,6) })
         head.addView(TextView(this).apply{ text = "48 kHz ACTIVE"; setTextColor(Color.parseColor("#FF8C00")); gravity = Gravity.END })
         main.addView(head)
+        statusText = TextView(this).apply{ text = "EQ GLOBAL AKTIF - Sumber suara seko aplikasi opo ae langsung keolah. Ojo hapus notifikasi neng nduwur."; setTextColor(Color.parseColor("#00FF88")); textSize = 11f; setPadding(8,8,8,8); setBackgroundColor(Color.parseColor("#222222")) }
+        main.addView(statusText)
         val chL = makeChannel("CH L","LEFT", eqL, true)
         val mast = makeMaster()
         val chR = makeChannel("CH R","RIGHT", eqR, false)
@@ -74,9 +88,12 @@ class MainActivity : Activity() {
                 val db = p - 12
                 lab.text = if(db >= 0) "+$db" else "$db"
                 try{
-                    val bands = eq?.numberOfBands ?: 5
+                    val e = eq ?: EqService.eq
+                    val bands = e?.numberOfBands ?: 5
                     val band = (i * bands / 15).toShort()
-                    eq?.setBandLevel(band, (db*100).toShort())
+                    e?.setBandLevel(band, (db*100).toShort())
+                    EqService.levels[band.toInt()] = db * 100
+                    EqService.terapkan()
                     if(linked){
                         if(isLeft){ if(eqR.size > i) eqR[i].aturNilai(p) } else { if(eqL.size > i) eqL[i].aturNilai(p) }
                     }
@@ -104,6 +121,8 @@ class MainActivity : Activity() {
                         if(knobNames[idx].contains("Gain")){
                             val band = when(knobNames[idx]){ "LF Gain" -> 1; "LMF Gain" -> 4; "HMF Gain" -> 7; else -> 10 }
                             eq?.setBandLevel(band.toShort(), (db*100).toShort())
+                            EqService.levels[band] = db * 100
+                            EqService.terapkan()
                         }
                     }catch(e: Exception){}
                 }
@@ -142,6 +161,15 @@ class MainActivity : Activity() {
         vuText = TextView(this).apply{ text = "L VU R - -6.2 dB - -6.0 dB"; setTextColor(Color.parseColor("#00FF88")); gravity = Gravity.CENTER; textSize = 9f }
         m.addView(vuText)
         m.addView(TextView(this).apply{ text = "MONITOR - PHASE LAB"; setTextColor(Color.WHITE); gravity = Gravity.CENTER; textSize = 9f })
+        val eqBtn = Button(this).apply{ text = "EQ ON"; setBackgroundColor(Color.parseColor("#00AA55")); setTextColor(Color.WHITE); textSize = 10f }
+        eqBtn.setOnClickListener{
+            val on = !EqService.eqOn
+            EqService.setAktif(on)
+            try{ eq?.enabled = on }catch(e: Exception){}
+            if(on){ eqBtn.text = "EQ ON"; eqBtn.setBackgroundColor(Color.parseColor("#00AA55")); statusText?.text = "EQ GLOBAL AKTIF - Sumber suara seko aplikasi opo ae langsung keolah." }
+            else { eqBtn.text = "EQ OFF"; eqBtn.setBackgroundColor(Color.parseColor("#AA2222")); statusText?.text = "EQ DIPATENI - Suara balik normal." }
+        }
+        m.addView(eqBtn)
         val muteBtn = Button(this).apply{ text = "MUTE"; setBackgroundColor(Color.parseColor("#332200")); setTextColor(Color.parseColor("#FF8C00")); textSize = 10f }
         muteBtn.setOnClickListener{
             muted = !muted
@@ -156,6 +184,7 @@ class MainActivity : Activity() {
             try{ val n = eq?.numberOfBands ?: 0; for(b in 0 until n) eq?.setBandLevel(b.toShort(), 0) }catch(e: Exception){}
             for(s in eqL) s.aturNilai(12)
             for(s in eqR) s.aturNilai(12)
+            for(i in EqService.levels.indices) EqService.levels[i] = 0
         }
         m.addView(resetBtn)
         return m
