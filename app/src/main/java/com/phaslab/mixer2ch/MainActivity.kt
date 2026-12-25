@@ -15,7 +15,6 @@ import android.widget.TextView
 
 class MainActivity : Activity() {
     private var statusText: TextView? = null
-    private val bandMap = listOf(0, 1, 2, 4)
     private val namaEfek = listOf("SUB", "LOW", "MID", "HIGH")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -69,11 +68,7 @@ class MainActivity : Activity() {
                 override fun onProgressChanged(s: SeekBar?, p: Int, f: Boolean) {
                     val db = p - 12
                     lab.text = namaEfek[i] + " : " + db + " dB"
-                    try {
-                        val band = bandMap[i]
-                        CaptureService.levels[band] = db * 100
-                        CaptureService.terapkan()
-                    } catch (e: Exception) {}
+                    try { CaptureService.levels[i] = db } catch (e: Exception) {}
                 }
                 override fun onStartTrackingTouch(s: SeekBar?) {}
                 override fun onStopTrackingTouch(s: SeekBar?) {}
