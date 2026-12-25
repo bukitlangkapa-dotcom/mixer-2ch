@@ -29,6 +29,7 @@ class MainActivity : AppCompatActivity() {
                     val db = progress - 15
                     labels[i].text = "${names[i]} ${freqs[i]} : $db dB"
                     EqService.levels[i] = db
+                    CaptureService.levels[i] = db
                 }
                 override fun onStartTrackingTouch(seekBar: SeekBar?) {}
                 override fun onStopTrackingTouch(seekBar: SeekBar?) {}
@@ -36,6 +37,7 @@ class MainActivity : AppCompatActivity() {
         }
         eqBtn.setOnClickListener {
             EqService.eqOn = !EqService.eqOn
+            CaptureService.eqOn = EqService.eqOn
             status.text = if (EqService.eqOn) "EQ ON" else "EQ OFF"
         }
         tangkapBtn.setOnClickListener {
