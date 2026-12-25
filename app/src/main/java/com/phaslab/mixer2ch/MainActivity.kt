@@ -18,8 +18,8 @@ class MainActivity : Activity() {
     private val freqs = listOf("20","31","40","63","80","125","250","630","1K","1.6K","2.5K","4K","6.3K","10K","16K")
     private val knobNames = listOf("HPF","LPF","LF Gain","LF Freq","LMF Gain","LMF Q","LMF Freq","HMF Gain","HMF Q","HMF Freq","HF Gain","HF Freq")
     private val knobVals = listOf("20 Hz","20 kHz","0.0 dB","80 Hz","0.0 dB","1.0","800 Hz","0.0 dB","1.0","2.5 kHz","0.0 dB","8 kHz")
-    private val eqL = mutableListOf<SeekBar>()
-    private val eqR = mutableListOf<SeekBar>()
+    private val eqL = mutableListOf<FaderTegak>()
+    private val eqR = mutableListOf<FaderTegak>()
     private var vuText: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -35,151 +35,16 @@ class MainActivity : Activity() {
         head.addView(TextView(this).apply{ text = "48 kHz / 24-bit\nACTIVE"; setTextColor(Color.parseColor("#FF8C00")); gravity = Gravity.END })
         main.addView(head)
         val row = LinearLayout(this).apply{ orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP }
-        val chL = makeChannel("CH L","LEFT", eqL, true); chL.layoutParams = LinearLayout.LayoutParams(640, LinearLayout.LayoutParams.WRAP_CONTENT)
+        val chL = makeChannel("CH L","LEFT", eqL, true); chL.layoutParams = LinearLayout.LayoutParams(720, LinearLayout.LayoutParams.WRAP_CONTENT)
         val mast = makeMaster(); mast.layoutParams = LinearLayout.LayoutParams(280, LinearLayout.LayoutParams.WRAP_CONTENT)
-        val chR = makeChannel("CH R","RIGHT", eqR, false); chR.layoutParams = LinearLayout.LayoutParams(640, LinearLayout.LayoutParams.WRAP_CONTENT)
+        val chR = makeChannel("CH R","RIGHT", eqR, false); chR.layoutParams = LinearLayout.LayoutParams(720, LinearLayout.LayoutParams.WRAP_CONTENT)
         row.addView(chL); row.addView(mast); row.addView(chR)
         main.addView(row)
         scrollH.addView(main); scrollV.addView(scrollH)
         setContentView(scrollV)
     }
 
-    private fun makeChannel(ch: String, sub: String, list: MutableList<SeekBar>, isLeft: Boolean): LinearLayout {
+    private fun makeChannel(ch: String, sub: String, list: MutableList<FaderTegak>, isLeft: Boolean): LinearLayout {
         val col = LinearLayout(this).apply{ orientation = LinearLayout.VERTICAL; setPadding(8,8,8,8); setBackgroundColor(Color.parseColor("#17171A")) }
         col.addView(TextView(this).apply{ text = ch + "\n" + sub; setTextColor(Color.WHITE); textSize = 18f; setTypeface(null, Typeface.BOLD) })
-        val eqRow = LinearLayout(this).apply{ orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        for(i in freqs.indices){
-            val v = LinearLayout(this).apply{ orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(1,0,1,0) }
-            v.addView(TextView(this).apply{ text = freqs[i]; setTextColor(Color.parseColor("#AAAAAA")); textSize = 8f; gravity = Gravity.CENTER })
-            val lab = TextView(this).apply{ text = "0 dB"; setTextColor(Color.parseColor("#FF8C00")); textSize = 8f; gravity = Gravity.CENTER }
-            v.addView(lab)
-            val wrap = FrameLayout(this).apply{ layoutParams = LinearLayout.LayoutParams(38, 150) }
-            val sb = SeekBar(this).apply{
-                max = 24; progress = 12; rotation = 270f
-                layoutParams = FrameLayout.LayoutParams(150, 38, Gravity.CENTER)
-            }
-            sb.setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener{
-                override fun onProgressChanged(s: SeekBar?, p: Int, f: Boolean){
-                    val db = p - 12
-                    lab.text = if(db >= 0) "+$db" else "$db"
-                    try{
-                        val bands = eq?.numberOfBands ?: 5
-                        val band = (i * bands / 15).toShort()
-                        eq?.setBandLevel(band, (db*100).toShort())
-                        if(linked){
-                            if(isLeft){ if(eqR.size > i) eqR[i].progress = p } else { if(eqL.size > i) eqL[i].progress = p }
-                        }
-                        vuText?.text = "L VU R\n$db dB"
-                    }catch(e: Exception){}
-                }
-                override fun onStartTrackingTouch(s: SeekBar?){}
-                override fun onStopTrackingTouch(s: SeekBar?){}
-            })
-            list.add(sb)
-            wrap.addView(sb)
-            v.addView(wrap)
-            v.addView(TextView(this).apply{ text = "+12"; setTextColor(Color.parseColor("#555555")); textSize = 7f; gravity = Gravity.CENTER })
-            eqRow.addView(v)
-        }
-        col.addView(eqRow)
-        for(r in 0..1){
-            val kr = LinearLayout(this).apply{ orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-            for(c in 0..5){
-                val idx = r*6+c
-                val kv = LinearLayout(this).apply{ orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(2,6,2,6) }
-                val knop = KnopPuter(this)
-                val vlab = TextView(this).apply{ text = knobVals[idx]; setTextColor(Color.parseColor("#FF8C00")); textSize = 7f; gravity = Gravity.CENTER }
-                knop.onPutar = { v ->
-                    val db = ((v - 0.5f) * 24).toInt()
-                    vlab.text = if(knobNames[idx].contains("Gain")) (if(db >= 0) "+$db dB" else "$db dB") else knobVals[idx]
-                    try{
-                        if(knobNames[idx].contains("Gain")){
-                            val band = when(knobNames[idx]){ "LF Gain" -> 1; "LMF Gain" -> 4; "HMF Gain" -> 7; else -> 10 }
-                            eq?.setBandLevel(band.toShort(), (db*100).toShort())
-                        }
-                    }catch(e: Exception){}
-                }
-                kv.addView(knop)
-                kv.addView(TextView(this).apply{ text = knobNames[idx]; setTextColor(Color.WHITE); textSize = 7f; gravity = Gravity.CENTER })
-                kv.addView(vlab)
-                kr.addView(kv)
-            }
-            col.addView(kr)
-        }
-        col.addView(TextView(this).apply{ text = "Master Volume OUT " + if(isLeft) "L" else "R"; setTextColor(Color.WHITE); textSize = 11f })
-        val vol = SeekBar(this).apply{ max = 100; progress = 70 }
-        vol.setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener{
-            override fun onProgressChanged(s: SeekBar?, p: Int, f: Boolean){
-                try{
-                    val max = audio?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 15
-                    audio?.setStreamVolume(AudioManager.STREAM_MUSIC, (p * max / 100), 0)
-                    vuText?.text = "L VU R\n$p"
-                }catch(e: Exception){}
-            }
-            override fun onStartTrackingTouch(s: SeekBar?){}
-            override fun onStopTrackingTouch(s: SeekBar?){}
-        })
-        col.addView(vol)
-        col.addView(TextView(this).apply{ text = "-3.0 dB"; setTextColor(Color.parseColor("#FF8C00")); setTypeface(null, Typeface.BOLD) })
-        return col
-    }
-
-    private fun makeMaster(): LinearLayout {
-        val m = LinearLayout(this).apply{ orientation = LinearLayout.VERTICAL; setPadding(8,8,8,8); setBackgroundColor(Color.parseColor("#1E1E22")); gravity = Gravity.CENTER_HORIZONTAL }
-        val linkBtn = Button(this).apply{ text = "L/R LINK"; setBackgroundColor(Color.parseColor("#FF8C00")); setTextColor(Color.BLACK) }
-        linkBtn.setOnClickListener{ linked = !linked; linkBtn.text = if(linked) "L/R LINK" else "INDEP" }
-        m.addView(TextView(this).apply{ text = "INDEP  L/R LINK"; setTextColor(Color.WHITE); textSize = 9f; gravity = Gravity.CENTER })
-        m.addView(linkBtn)
-        m.addView(TextView(this).apply{ text = "CLIP\nPEAK\nSIG"; setTextColor(Color.parseColor("#FF4444")); textSize = 11f; setTypeface(null, Typeface.BOLD) })
-        vuText = TextView(this).apply{ text = "L VU R\n-6.2 dB\n-6.0 dB"; setTextColor(Color.parseColor("#00FF88")); gravity = Gravity.CENTER; textSize = 10f }
-        m.addView(vuText)
-        m.addView(TextView(this).apply{ text = "MONITOR\nPHASE LAB"; setTextColor(Color.WHITE); gravity = Gravity.CENTER; textSize = 10f })
-        val muteBtn = Button(this).apply{ text = "MUTE"; setBackgroundColor(Color.parseColor("#332200")); setTextColor(Color.parseColor("#FF8C00")) }
-        muteBtn.setOnClickListener{
-            muted = !muted
-            try{
-                if(muted){ audio?.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0); muteBtn.text = "UNMUTE" }
-                else { val max = audio?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 15; audio?.setStreamVolume(AudioManager.STREAM_MUSIC, (lastVol * max / 100), 0); muteBtn.text = "MUTE" }
-            }catch(e: Exception){}
-        }
-        m.addView(muteBtn)
-        val resetBtn = Button(this).apply{ text = "RESET FLAT"; setBackgroundColor(Color.parseColor("#222222")); setTextColor(Color.WHITE) }
-        resetBtn.setOnClickListener{
-            try{ val n = eq?.numberOfBands ?: 0; for(b in 0 until n) eq?.setBandLevel(b.toShort(), 0) }catch(e: Exception){}
-            for(s in eqL) s.progress = 12
-            for(s in eqR) s.progress = 12
-        }
-        m.addView(resetBtn)
-        return m
-    }
-}
-
-class KnopPuter(ctx: Context) : View(ctx) {
-    var value = 0.5f
-    var onPutar: ((Float) -> Unit)? = null
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    init{ layoutParams = LinearLayout.LayoutParams(110,110) }
-    override fun onDraw(c: Canvas) {
-        super.onDraw(c)
-        val cx = width/2f; val cy = height/2f; val r = width/2f - 8f
-        p.color = Color.parseColor("#2A2A2E"); p.style = Paint.Style.FILL; c.drawCircle(cx,cy,r,p)
-        p.color = Color.parseColor("#555555"); p.style = Paint.Style.STROKE; p.strokeWidth = 3f; c.drawCircle(cx,cy,r,p)
-        val ang = Math.toRadians((-135.0 + value*270.0))
-        val x2 = (cx + Math.sin(ang)*r*0.75f).toFloat(); val y2 = (cy - Math.cos(ang)*r*0.75f).toFloat()
-        p.color = Color.parseColor("#FF8C00"); p.strokeWidth = 7f; p.strokeCap = Paint.Cap.ROUND; c.drawLine(cx,cy,x2,y2,p)
-        p.color = Color.WHITE; p.style = Paint.Style.FILL; c.drawCircle(cx,cy,8f,p)
-    }
-    override fun onTouchEvent(e: MotionEvent): Boolean {
-        if(e.action == MotionEvent.ACTION_DOWN || e.action == MotionEvent.ACTION_MOVE){
-            try{
-                val dx = e.x - width/2f; val dy = e.y - height/2f
-                var a = Math.toDegrees(Math.atan2(dx.toDouble(), (-dy).toDouble())).toFloat()
-                var v = (a + 135f) / 270f
-                if(v < 0f) v = 0f; if(v > 1f) v = 1f
-                if(e.action == MotionEvent.ACTION_DOWN || Math.abs(v - value) < 0.4f){ value = v; onPutar?.invoke(v); invalidate() }
-            }catch(err: Exception){}
-            return true
-        }
-        return super.onTouchEvent(e)
-    }
-}
+        val eqWrap
