@@ -1,28 +1,40 @@
-<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+package com.phaslab.mixer2ch
 
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+import android.app.Service
+import android.content.Intent
+import android.media.audiofx.Equalizer
+import android.os.IBinder
 
-    <application
-        android:allowBackup="true"
-        android:label="Mixer 2CH"
-        android:supportsRtl="true"
-        android:theme="@style/Theme.AppCompat.Light.NoActionBar"
-        tools:targetApi="31">
-        <activity
-            android:name=".MainActivity"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
-        <service android:name=".EqService" android:foregroundServiceType="mediaPlayback" />
-        <service android:name=".CaptureService" android:foregroundServiceType="mediaPlayback" />
-    </application>
-</manifest>
+class EqService : Service() {
+    companion object {
+        var eq: Equalizer? = null
+        var currentSession: Int = 0
+        fun updateBand(band: Int, level: Short) {
+            try { eq?.setBandLevel(band.toShort(), level) } catch (e: Exception) {}
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val sessionId = intent?.getIntExtra("sessionId", 0) ?: 0
+        if (sessionId != 0 && sessionId != currentSession) {
+            try {
+                eq?.release()
+                eq = Equalizer(0, sessionId)
+                eq?.enabled = true
+                currentSession = sessionId
+                for (i in 0 until 5) {
+                    try { eq?.setBandLevel(i.toShort(), 0) } catch (e: Exception) {}
+                }
+            } catch (e: Exception) {}
+        }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        try { eq?.release() } catch (e: Exception) {}
+        eq = null
+        super.onDestroy()
+    }
+}
