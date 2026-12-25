@@ -1,33 +1,20 @@
 package com.phaslab.mixer2ch
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.media.AudioManager
 import android.media.audiofx.Equalizer
-import android.os.Build
 import android.os.IBinder
-import androidx.core.app.NotificationCompat
 import kotlin.concurrent.thread
 
 class EqService : Service() {
     companion object {
-        var levels = IntArray(4) { 0 }
+        var levels = IntArray(4)
         var eqOn = true
         var eqs = mutableMapOf<Int, Equalizer>()
     }
-    private var jalan = false
-    override fun onCreate() {
-        super.onCreate()
-        val chId = "eq"
-        if (Build.VERSION.SDK_INT >= 26) {
-            val ch = NotificationChannel(chId, "EQ", NotificationManager.IMPORTANCE_LOW)
-            getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
-        }
-        val notif = NotificationCompat.Builder(this, chId).setContentTitle("Mixer 2CH - EQ Jalan").setContentText("Nyambung ke suara sing muter").setSmallIcon(android.R.drawable.ic_media_play).build()
-        startForeground(3, notif)
-    }
+    var jalan = false
+    override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (jalan) return START_STICKY
         jalan = true
@@ -56,7 +43,7 @@ class EqService : Service() {
                     for ((_, e) in eqs) {
                         try {
                             val n = e.numberOfBands
-                            val range = e.getBandLevelRange()
+                            val range = e.bandLevelRange
                             for (i in 0..3) {
                                 val band = when (i) {
                                     0 -> 0
@@ -64,13 +51,14 @@ class EqService : Service() {
                                     2 -> (n * 2 / 4).coerceIn(0, n - 1)
                                     else -> n - 1
                                 }
-                                val lvl = if (!eqOn) 0 else (levels[i] * 100).coerceIn(range[0].toInt(), range[1].toInt())
-                                e.setBandLevel(band.toShort(), lvl.toShort())
+                                val lvl = if (!eqOn) 0 else levels[i] * 100
+                                val clamped = lvl.coerceIn(range[0].toInt(), range[1].toInt())
+                                e.setBandLevel(band.toShort(), clamped.toShort())
                             }
-                        } catch (ex: Exception) {}
+                        } catch (e: Exception) {}
                     }
                 } catch (e: Exception) {}
-                Thread.sleep(500)
+                try { Thread.sleep(1000) } catch (e: Exception) {}
             }
         }
         return START_STICKY
@@ -78,12 +66,9 @@ class EqService : Service() {
     override fun onDestroy() {
         jalan = false
         for ((_, e) in eqs) {
-            try { e.release() } catch (ex: Exception) {}
+            try { e.release() } catch (e: Exception) {}
         }
         eqs.clear()
         super.onDestroy()
-    }
-    override fun onBind(i: Intent?): IBinder? {
-        return null
     }
 }
